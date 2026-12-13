@@ -1,0 +1,268 @@
+@import "tailwindcss";
+
+@theme {
+  /* Fountain-pen ink */
+  --color-brand-50: #eef3fe;
+  --color-brand-100: #dbe5fb;
+  --color-brand-200: #b9cbf6;
+  --color-brand-500: #3557d6;
+  --color-brand-600: #1d3fb8;
+  --color-brand-700: #172f8c;
+  --color-brand-ink: #172f8c;
+  /* Exercise book */
+  --color-surface: #ffffff;
+  --color-paper: #fbfcff;
+  --color-rule: #dbe5fb;
+  --color-margin: #e5484d;
+  --color-highlight: #ffe066;
+  --font-sans: "Hind Siliguri", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", Arial, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900;
+    font-size: 15px;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+}
+
+/* ───────── Buttons ─────────
+   Actions are <button>s, navigation is <a>/<Link>; both can wear these styles.
+   Size is set through CSS variables so a size and a variant never fight. */
+@utility btn {
+  @apply inline-flex shrink-0 items-center justify-center gap-[var(--btn-gap,0.5rem)] rounded-lg font-medium whitespace-nowrap transition select-none focus-visible:outline-2 focus-visible:outline-offset-2 active:translate-y-px disabled:pointer-events-none disabled:opacity-55;
+  padding: var(--btn-py, 0.625rem) var(--btn-px, 1rem);
+  font-size: var(--btn-fs, 0.875rem);
+  line-height: 1.25rem;
+  & svg { width: var(--btn-icon, 1rem); height: var(--btn-icon, 1rem); flex-shrink: 0; }
+}
+@utility btn-sm {
+  --btn-py: 0.375rem;
+  --btn-px: 0.75rem;
+  --btn-fs: 0.8125rem;
+  --btn-gap: 0.375rem;
+  --btn-icon: 0.875rem;
+}
+@utility btn-lg {
+  --btn-py: 0.8125rem;
+  --btn-px: 1.375rem;
+  --btn-fs: 1rem;
+  --btn-icon: 1.125rem;
+}
+@utility btn-icon {
+  --btn-px: var(--btn-py, 0.625rem);
+}
+@utility btn-primary {
+  @apply btn bg-brand-600 text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 focus-visible:outline-brand-600;
+}
+@utility btn-secondary {
+  @apply btn border border-slate-300 bg-surface text-slate-800 shadow-xs hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-slate-400;
+}
+@utility btn-ghost {
+  @apply btn text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-slate-400;
+}
+@utility btn-danger {
+  @apply btn border border-red-200 bg-surface text-red-700 hover:border-red-300 hover:bg-red-50 focus-visible:outline-red-500;
+}
+@utility btn-danger-ghost {
+  @apply btn text-red-700 hover:bg-red-50 focus-visible:outline-red-500;
+}
+/* Text link inside sentences and lists (navigation only, never an action). */
+@utility link {
+  @apply font-medium text-brand-ink underline decoration-brand-200 decoration-1 underline-offset-[3px] transition hover:decoration-brand-600 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600;
+}
+@utility input {
+  @apply block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm shadow-xs placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none aria-invalid:border-red-400;
+}
+@utility card {
+  @apply rounded-2xl border border-slate-200 bg-surface p-6 shadow-xs;
+}
+
+/* ───────── Exercise-book paper ───────── */
+@utility bg-ruled {
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(to right, transparent calc(var(--margin-x, 4rem) - 1px), color-mix(in oklab, var(--color-margin) 55%, transparent) calc(var(--margin-x, 4rem) - 1px), color-mix(in oklab, var(--color-margin) 55%, transparent) calc(var(--margin-x, 4rem) + 1px), transparent calc(var(--margin-x, 4rem) + 1px)),
+    repeating-linear-gradient(to bottom, transparent 0 31px, var(--color-rule) 31px 32px);
+}
+@utility bg-ruled-quiet {
+  background-color: var(--color-paper);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 31px, color-mix(in oklab, var(--color-rule) 70%, transparent) 31px 32px);
+}
+
+@utility bg-ruled-faint {
+  background-color: var(--color-slate-50);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 31px, color-mix(in oklab, var(--color-rule) 55%, transparent) 31px 32px);
+}
+
+@keyframes study-cycle {
+  0% { opacity: 0; transform: translate3d(0, 10px, 0) rotate(var(--r, 0deg)) scale(0.96); }
+  5% { opacity: 0.16; transform: translate3d(0, 0, 0) rotate(var(--r, 0deg)) scale(1); }
+  21% { opacity: 0.16; transform: translate3d(0, -6px, 0) rotate(calc(var(--r, 0deg) + 2deg)) scale(1); }
+  27%, 100% { opacity: 0; transform: translate3d(0, -14px, 0) rotate(calc(var(--r, 0deg) + 3deg)) scale(0.98); }
+}
+.study-note {
+  opacity: 0;
+  animation: study-cycle var(--t, 40s) ease-in-out var(--d, 0s) infinite both;
+  will-change: transform, opacity;
+}
+@keyframes ring-fill {
+  from { stroke-dashoffset: var(--len); }
+}
+.ring-fill { animation: ring-fill 900ms cubic-bezier(0.3, 0.8, 0.3, 1) 150ms both; }
+
+@keyframes doodle-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(var(--r, 0deg)); }
+  50% { transform: translate3d(var(--dx, 10px), var(--dy, -14px), 0) rotate(calc(var(--r, 0deg) + var(--dr, 6deg))); }
+}
+@keyframes tick-in {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes rise-in {
+  from { transform: translateY(14px) rotate(var(--r, 0deg)); opacity: 0; }
+  to { transform: translateY(0) rotate(var(--r, 0deg)); opacity: 1; }
+}
+@keyframes timer-run {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: var(--dash, 120); }
+}
+
+.doodle {
+  animation: doodle-drift var(--t, 14s) ease-in-out var(--d, 0s) infinite;
+  will-change: transform;
+}
+.tick { animation: tick-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+.paper-in { animation: rise-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .doodle, .tick, .paper-in, .ring-fill, .study-note { animation: none !important; }
+  .study-note-first { opacity: 0.16; transform: rotate(var(--r, 0deg)); }
+  .btn { transition: none; }
+}
+
+/* ───────── Brand tints & dark mode ─────────
+   A portal sets only --color-brand-600 (its brand colour). Tints are derived here on
+   every element that sets it (:root and .brand-scope), so they follow the portal colour
+   and the light/dark surface. */
+:root, .brand-scope {
+  --color-brand-ink: color-mix(in oklab, var(--color-brand-600) 82%, black);
+  --color-brand-700: color-mix(in oklab, var(--color-brand-600) 82%, black);
+  --color-brand-500: color-mix(in oklab, var(--color-brand-600) 85%, white);
+  --color-brand-200: color-mix(in oklab, var(--color-brand-600) 32%, var(--color-surface));
+  --color-brand-100: color-mix(in oklab, var(--color-brand-600) 16%, var(--color-surface));
+  --color-brand-50: color-mix(in oklab, var(--color-brand-600) 8%, var(--color-surface));
+}
+
+/* Dark palette. Written twice: once for an explicit choice (.dark on <html>) and once for
+   "match my device" (no .light/.dark class + the device prefers dark). */
+@custom-variant dark {
+  &:where(.dark, .dark *) { @slot; }
+  @media (prefers-color-scheme: dark) { &:where(html:not(.light):not(.dark), html:not(.light):not(.dark) *) { @slot; } }
+}
+
+html.dark {
+  color-scheme: dark;
+  --color-surface: #111a2e;
+  --color-paper: #0d1526;
+  --color-rule: #1b2740;
+  --color-margin: #c2474c;
+  --color-slate-50: #0a1120;
+  --color-slate-100: #162036;
+  --color-slate-200: #24304a;
+  --color-slate-300: #34425f;
+  --color-slate-400: #5d6c89;
+  --color-slate-500: #8c99b0;
+  --color-slate-600: #a8b3c6;
+  --color-slate-700: #c4ccda;
+  --color-slate-800: #dce2eb;
+  --color-slate-900: #eef2f7;
+  --color-slate-950: #f8fafc;
+  --color-green-50: #0e271b;
+  --color-green-100: #123222;
+  --color-green-200: #1d4d33;
+  --color-green-700: #6fdc9b;
+  --color-green-800: #8de9b1;
+  --color-green-900: #bdf5d2;
+  --color-emerald-50: #0e271f;
+  --color-red-50: #2b1216;
+  --color-red-200: #5a2229;
+  --color-red-300: #773039;
+  --color-red-400: #a4434c;
+  --color-red-700: #ff9a9a;
+  --color-red-800: #ffbcbc;
+  --color-amber-50: #2a200e;
+  --color-amber-200: #574217;
+  --color-amber-300: #765a1d;
+  --color-amber-700: #f5b93c;
+  --color-amber-800: #f8c85c;
+  --color-amber-900: #fbdc8f;
+  --color-blue-50: #0f1d38;
+  --color-blue-200: #22386a;
+  --color-blue-700: #8fb5ff;
+}
+html.dark, html.dark .brand-scope {
+  --color-brand-ink: color-mix(in oklab, var(--color-brand-600) 50%, white);
+  --color-brand-700: color-mix(in oklab, var(--color-brand-600) 88%, white);
+  --color-brand-200: color-mix(in oklab, var(--color-brand-600) 45%, var(--color-surface));
+  --color-brand-100: color-mix(in oklab, var(--color-brand-600) 30%, var(--color-surface));
+  --color-brand-50: color-mix(in oklab, var(--color-brand-600) 18%, var(--color-surface));
+}
+@media (prefers-color-scheme: dark) {
+  html:not(.light):not(.dark) {
+  color-scheme: dark;
+  --color-surface: #111a2e;
+  --color-paper: #0d1526;
+  --color-rule: #1b2740;
+  --color-margin: #c2474c;
+  --color-slate-50: #0a1120;
+  --color-slate-100: #162036;
+  --color-slate-200: #24304a;
+  --color-slate-300: #34425f;
+  --color-slate-400: #5d6c89;
+  --color-slate-500: #8c99b0;
+  --color-slate-600: #a8b3c6;
+  --color-slate-700: #c4ccda;
+  --color-slate-800: #dce2eb;
+  --color-slate-900: #eef2f7;
+  --color-slate-950: #f8fafc;
+  --color-green-50: #0e271b;
+  --color-green-100: #123222;
+  --color-green-200: #1d4d33;
+  --color-green-700: #6fdc9b;
+  --color-green-800: #8de9b1;
+  --color-green-900: #bdf5d2;
+  --color-emerald-50: #0e271f;
+  --color-red-50: #2b1216;
+  --color-red-200: #5a2229;
+  --color-red-300: #773039;
+  --color-red-400: #a4434c;
+  --color-red-700: #ff9a9a;
+  --color-red-800: #ffbcbc;
+  --color-amber-50: #2a200e;
+  --color-amber-200: #574217;
+  --color-amber-300: #765a1d;
+  --color-amber-700: #f5b93c;
+  --color-amber-800: #f8c85c;
+  --color-amber-900: #fbdc8f;
+  --color-blue-50: #0f1d38;
+  --color-blue-200: #22386a;
+  --color-blue-700: #8fb5ff;
+  }
+  html:not(.light):not(.dark), html:not(.light):not(.dark) .brand-scope {
+  --color-brand-ink: color-mix(in oklab, var(--color-brand-600) 50%, white);
+  --color-brand-700: color-mix(in oklab, var(--color-brand-600) 88%, white);
+  --color-brand-200: color-mix(in oklab, var(--color-brand-600) 45%, var(--color-surface));
+  --color-brand-100: color-mix(in oklab, var(--color-brand-600) 30%, var(--color-surface));
+  --color-brand-50: color-mix(in oklab, var(--color-brand-600) 18%, var(--color-surface));
+  }
+}
+
+/* Charts (recharts draws SVG attributes, which can't use CSS variables). */
+.recharts-cartesian-grid line { stroke: var(--color-slate-200); }
+.recharts-cartesian-axis-line, .recharts-cartesian-axis-tick-line { stroke: var(--color-slate-300); }
+.recharts-cartesian-axis-tick-value { fill: var(--color-slate-500); }

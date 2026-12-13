@@ -1,0 +1,131 @@
+import type { Db } from "@/lib/db";
+import type { TenantStatus } from "@/generated/prisma/client";
+import { forbiddenError, notFoundError } from "@/server/errors";
+import { writeAudit } from "./audit";
+
+export interface PlatformActor {
+  userId: string;
+  isPlatformAdmin: boolean;
+}
+
+function assertPlatformAdmin(actor: PlatformActor) {
+  if (!actor.isPlatformAdmin) throw forbiddenError();
+}
+
+/**
+ * Operational view of tenants. Deliberately returns counts and owner contact only —
+ * no student, attendance or exam data (least privilege).
+ */
+export async function listTenantsForAdmin(db: Db, actor: PlatformActor) {
+  assertPlatformAdmin(actor);
+  const tenants = await db.tenant.findMany({
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true, name: true, slug: true, status: true, subscriptionStatus: true, createdAt: true,
+      _count: { select: { memberships: true } },
+      memberships: {
+        where: { role: "OWNER" },
+        take: 1,
+        select: { user: { select: { email: true, name: true } } },
+      },
+    },
+  });
+  return tenants.map(({ memberships, _count, ...t }) => ({
+    ...t,
+    memberCount: _count.memberships,
+    owner: memberships[0]?.user ?? null,
+  }));
+}
+
+export async function setTenantStatus(db: Db, actor: PlatformActor, tenantId: string, status: TenantStatus) {
+  assertPlatformAdmin(actor);
+  return db.$transaction(async (tx) => {
+    const existing = await tx.tenant.findUnique({ where: { id: tenantId }, select: { status: true } });
+    if (!existing) throw notFoundError("Tenant not found");
+    if (existing.status === status) return;
+    await tx.tenant.update({ where: { id: tenantId }, data: { status } });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId: actor.userId,
+      action: status === "SUSPENDED" ? "tenant.suspended" : "tenant.reactivated",
+      entityType: "Tenant",
+      entityId: tenantId,
+      metadata: { from: existing.status, to: status },
+    });
+  });
+}
+
+export async function getPlatformStats(db: Db, actor: PlatformActor) {
+  assertPlatformAdmin(actor);
+  const [tenants, activeTenants, users] = await Promise.all([
+    db.tenant.count(),
+    db.tenant.count({ where: { status: "ACTIVE" } }),
+    db.user.count(),
+  ]);
+  return { tenants, activeTenants, users };
+}
+
+/** Grant platform-admin to allow-listed emails (bootstrap via PLATFORM_ADMIN_EMAILS). */
+export function isAllowlistedAdmin(email: string | null | undefined, allowlist = process.env.PLATFORM_ADMIN_EMAILS) {
+  if (!email || !allowlist) return false;
+  const wanted = allowlist.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return wanted.includes(email.toLowerCase());
+}
+
+// ───────────── Usage analytics (counts only — never academic content) ─────────────
+
+const DAY = 86_400_000;
+
+export async function getPlatformUsage(db: Db, actor: PlatformActor, now = new Date()) {
+  assertPlatformAdmin(actor);
+  const since = new Date(now.getTime() - 30 * DAY);
+  const [tenants, activeTenants30, users, students, exams30, submissions30, attendance30, newTenants30, signupsByWeek] = await Promise.all([
+    db.tenant.count(),
+    db.auditLog.groupBy({ by: ["tenantId"], where: { tenantId: { not: null }, createdAt: { gte: since } } }).then((r) => r.length),
+    db.user.count(),
+    db.studentProfile.count({ where: { status: "ACTIVE" } }),
+    db.exam.count({ where: { status: { in: ["PUBLISHED", "CLOSED"] }, startsAt: { gte: since } } }),
+    db.examSubmission.count({ where: { startedAt: { gte: since } } }),
+    db.attendanceRecord.count({ where: { createdAt: { gte: since } } }),
+    db.tenant.count({ where: { createdAt: { gte: since } } }),
+    db.$queryRaw<{ week: Date; count: bigint }[]>`
+      SELECT date_trunc('week', "createdAt") AS week, COUNT(*)::bigint AS count
+      FROM "Tenant" WHERE "createdAt" >= ${new Date(now.getTime() - 12 * 7 * DAY)}
+      GROUP BY 1 ORDER BY 1`,
+  ]);
+  return {
+    tenants, activeTenants30, users, students, exams30, submissions30, attendance30, newTenants30,
+    signupsByWeek: signupsByWeek.map((r) => ({ week: r.week.toISOString().slice(0, 10), count: Number(r.count) })),
+  };
+}
+
+export async function getTenantForAdmin(db: Db, actor: PlatformActor, tenantId: string) {
+  assertPlatformAdmin(actor);
+  const tenant = await db.tenant.findUnique({
+    where: { id: tenantId },
+    select: {
+      id: true, name: true, slug: true, status: true, subscriptionStatus: true, country: true, timeZone: true, createdAt: true, contactEmail: true,
+      memberships: { where: { role: { in: ["OWNER", "TEACHER"] } }, select: { role: true, status: true, user: { select: { email: true, name: true } } } },
+      _count: { select: { studentProfiles: true, classes: true, exams: true, attendanceSessions: true, examSubmissions: true, memberships: true } },
+    },
+  });
+  if (!tenant) throw notFoundError("Tenant not found");
+  const [lastActivity, recent] = await Promise.all([
+    db.auditLog.findFirst({ where: { tenantId }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
+    // Action names and times only: no metadata, which could include personal details.
+    db.auditLog.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" }, take: 25, select: { id: true, action: true, createdAt: true } }),
+  ]);
+  return { ...tenant, lastActivity: lastActivity?.createdAt ?? null, recent };
+}
+
+const SECURITY_ACTIONS = ["account.deactivated", "account.reactivated", "account.signed_out_everywhere", "tenant.suspended", "tenant.reactivated", "result.corrected", "invitation.revoked", "exam.cancelled"];
+
+export async function listSecurityEvents(db: Db, actor: PlatformActor) {
+  assertPlatformAdmin(actor);
+  return db.auditLog.findMany({
+    where: { action: { in: SECURITY_ACTIONS } },
+    orderBy: { createdAt: "desc" },
+    take: 30,
+    select: { id: true, action: true, createdAt: true, tenant: { select: { name: true, slug: true } }, actor: { select: { email: true } } },
+  });
+}

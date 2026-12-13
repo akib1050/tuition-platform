@@ -1,0 +1,26 @@
+# Launch checklist
+
+## Built and tested in the codebase ✅
+- [x] Isolation between portals, enforced in services, database foreign keys and tests (Phases 1–5)
+- [x] Config validated at boot; health endpoint; structured logs; error pages with reference codes
+- [x] Rate limits on abuse-prone actions; strict security headers; account deactivation; sign out everywhere
+- [x] Owner data export; operator deletion script
+- [x] Backup, restore and verify scripts; restore drill passed on dev data
+- [x] Docker image; Vercel and Docker deployment guide
+- [x] Draft Terms, Privacy and Support pages; branded portal sign-in; brand theming
+- [x] Platform admin: usage, portal detail, security events, account lookup
+- [x] CI: lint, typecheck, migration drift, unit + integration, build, end-to-end, dependency audit
+- [x] Load test run; capacity guidance written
+
+## Needs you (accounts, decisions, people) ⏳
+- [ ] Run locally once (`npm install`, `npm run db:migrate`) to confirm the hand-written migrations match Prisma (CI checks this too)
+- [ ] Create the GitHub repo (private) and turn on branch protection that requires CI
+- [ ] Choose hosting: Vercel or Docker, plus a managed Postgres in Singapore. Create staging and production
+- [ ] Email provider: verify the domain (SPF/DKIM/DMARC) and set `EMAIL_SERVER` and `EMAIL_FROM`
+- [ ] Google OAuth: production client, redirect URIs, published consent screen
+- [ ] Lawyer review of Terms and Privacy (Bangladesh, plus any other launch countries); set `SUPPORT_EMAIL`
+- [ ] Uptime monitor on `/api/health`; log drain; optional error tracker
+- [ ] Turn on provider PITR; schedule daily `scripts/backup.sh` to off-site storage; run the restore drill on staging
+- [ ] Load test on staging hardware before the first big exam
+- [ ] Payments: choose the provider and pricing (not built yet)
+- [ ] Product name, logo and domain (the "TuitionHub" working title is a placeholder)

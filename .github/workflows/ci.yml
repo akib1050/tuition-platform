@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tuition
+          POSTGRES_PASSWORD: tuition
+          POSTGRES_DB: tuition_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tuition" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://tuition:tuition@localhost:5432/tuition_ci_unused
+      TEST_DATABASE_URL: postgresql://tuition:tuition@localhost:5432/tuition_test
+      AUTH_SECRET: ci-only-not-a-real-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Migrations apply cleanly and match the schema
+        run: |
+          npx prisma migrate deploy
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+      - run: npm test
+      - run: npm run build
+      - name: End-to-end tests
+        run: |
+          psql "postgresql://tuition:tuition@localhost:5432/postgres" -c "CREATE DATABASE tuition_e2e"
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+        env:
+          E2E_DATABASE_URL: postgresql://tuition:tuition@localhost:5432/tuition_e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+      - name: Dependency audit (production deps)
+        run: npm audit --omit=dev --audit-level=high

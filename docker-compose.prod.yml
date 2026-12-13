@@ -1,0 +1,35 @@
+# Example single-server deployment. Put a TLS-terminating proxy (Caddy, Nginx, a cloud LB) in front.
+# Prefer a managed PostgreSQL in production; the `db` service here is for small self-hosted setups.
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d db
+#   docker compose -f docker-compose.prod.yml --env-file .env.production run --rm migrate
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d app
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tuition}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-tuition}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tuition}"]
+      interval: 5s
+      retries: 10
+
+  migrate:
+    build: { context: ., target: migrate }
+    env_file: .env.production
+    depends_on: { db: { condition: service_healthy } }
+    profiles: ["tools"]
+
+  app:
+    build: { context: ., target: runner }
+    restart: unless-stopped
+    env_file: .env.production
+    ports: ["3000:3000"]
+    depends_on: { db: { condition: service_healthy } }
+
+volumes:
+  pgdata:

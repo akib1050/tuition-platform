@@ -1,0 +1,634 @@
+// TuitionHub — Phase 1 schema: identity, tenants, memberships, audit.
+// Rule: every tenant-owned table carries tenantId and is always queried through it.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Global identity (Auth.js) ─────────────
+
+model User {
+  id              String    @id @default(cuid())
+  name            String?
+  email           String?   @unique
+  emailVerified   DateTime?
+  image           String?
+  // Operates the SaaS itself. Does NOT grant access to tenant academic data.
+  isPlatformAdmin Boolean   @default(false)
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  accounts        Account[]
+  sessions        Session[]
+  memberships     Membership[]
+  teacherProfiles TeacherProfile[]
+  studentProfiles StudentProfile[]
+  notifications   Notification[]
+  auditLogs       AuditLog[]
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+// ───────────── Tenancy ─────────────
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+}
+
+model Tenant {
+  id                    String             @id @default(cuid())
+  name                  String
+  // Immutable public identifier used in /p/<slug>. Never an authorization boundary on its own.
+  slug                  String             @unique
+  status                TenantStatus       @default(ACTIVE)
+  subscriptionStatus    SubscriptionStatus @default(TRIAL)
+  timeZone              String             @default("Asia/Dhaka")
+  country               String             @default("BD")
+  language              String             @default("en")
+  description           String?
+  address               String?
+  contactEmail          String?
+  contactPhone          String?
+  logoUrl               String?
+  brandColor            String?
+  // Which profile fields students may edit themselves.
+  studentEditableFields String[]           @default(["phone"])
+  termsAcceptedAt       DateTime
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  memberships        Membership[]
+  teacherProfiles    TeacherProfile[]
+  studentProfiles    StudentProfile[]
+  subjects           Subject[]
+  classes            Class[]
+  classSubjects      ClassSubject[]
+  classTeachers      ClassTeacher[]
+  enrollments        Enrollment[]
+  invitations        Invitation[]
+  attendanceSessions AttendanceSession[]
+  attendanceRecords  AttendanceRecord[]
+  attendanceChanges  AttendanceRecordChange[]
+  results            Result[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  exams              Exam[]
+  questions          Question[]
+  questionOptions    QuestionOption[]
+  examSubmissions    ExamSubmission[]
+  answers            Answer[]
+}
+
+enum MembershipRole {
+  OWNER
+  TEACHER
+  STUDENT
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INVITED
+  DISABLED
+}
+
+// Connects a global identity to a tenant. All tenant access goes through an ACTIVE membership.
+model Membership {
+  id        String           @id @default(cuid())
+  tenantId  String
+  userId    String
+  role      MembershipRole
+  status    MembershipStatus @default(ACTIVE)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+}
+
+model TeacherProfile {
+  id          String   @id @default(cuid())
+  tenantId    String
+  userId      String
+  displayName String
+  phone       String?
+  bio         String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  classes ClassTeacher[]
+
+  @@unique([tenantId, userId])
+  @@unique([id, tenantId])
+}
+
+// ───────────── Academic structure (Phase 2) ─────────────
+// Join tables use composite (id, tenantId) foreign keys so the database itself
+// refuses to link records from two different tenants.
+
+enum StudentStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum RecordStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  DROPPED
+}
+
+// A student record. Exists before (and without) a login; linked to a User when an invitation is accepted.
+model StudentProfile {
+  id            String        @id @default(cuid())
+  tenantId      String
+  userId        String?
+  studentCode   String
+  fullName      String
+  email         String?
+  phone         String?
+  guardianName  String?
+  guardianPhone String?
+  address       String?
+  dateOfBirth   DateTime?     @db.Date
+  joinedOn      DateTime      @default(now()) @db.Date
+  status        StudentStatus @default(ACTIVE)
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user        User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  enrollments Enrollment[]
+  invitations Invitation[]
+  attendance  AttendanceRecord[]
+  submissions ExamSubmission[]
+
+  @@unique([tenantId, studentCode])
+  @@unique([tenantId, userId])
+  @@unique([id, tenantId])
+  @@index([tenantId, status])
+}
+
+model Subject {
+  id        String       @id @default(cuid())
+  tenantId  String
+  name      String
+  code      String?
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  classes ClassSubject[]
+  exams   Exam[]
+
+  @@unique([tenantId, name])
+  @@unique([id, tenantId])
+}
+
+// A class or batch, e.g. "HSC Physics — Batch A" for session "2026".
+model Class {
+  id              String       @id @default(cuid())
+  tenantId        String
+  name            String
+  academicSession String       @default("")
+  description     String?
+  schedule        String?
+  startDate       DateTime?    @db.Date
+  endDate         DateTime?    @db.Date
+  status          RecordStatus @default(ACTIVE)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subjects    ClassSubject[]
+  teachers    ClassTeacher[]
+  enrollments Enrollment[]
+  attendance  AttendanceSession[]
+  exams       Exam[]
+
+  @@unique([tenantId, name, academicSession])
+  @@unique([id, tenantId])
+  @@index([tenantId, status])
+}
+
+model ClassSubject {
+  tenantId  String
+  classId   String
+  subjectId String
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  class   Class   @relation(fields: [classId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@id([classId, subjectId])
+}
+
+model ClassTeacher {
+  tenantId  String
+  classId   String
+  teacherId String
+  createdAt DateTime @default(now())
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  class   Class          @relation(fields: [classId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  teacher TeacherProfile @relation(fields: [teacherId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@id([classId, teacherId])
+}
+
+model Enrollment {
+  id         String           @id @default(cuid())
+  tenantId   String
+  classId    String
+  studentId  String
+  status     EnrollmentStatus @default(ACTIVE)
+  enrolledAt DateTime         @default(now())
+  leftAt     DateTime?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  class   Class          @relation(fields: [classId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  student StudentProfile @relation(fields: [studentId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@unique([classId, studentId])
+  @@index([tenantId, studentId])
+}
+
+// Single-use invitation. Only a SHA-256 hash of the token is stored.
+model Invitation {
+  id           String         @id @default(cuid())
+  tenantId     String
+  email        String
+  role         MembershipRole
+  studentId    String?
+  tokenHash    String         @unique
+  invitedById  String?
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  acceptedById String?
+  revokedAt    DateTime?
+  createdAt    DateTime       @default(now())
+
+  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student StudentProfile? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, email])
+  @@index([studentId])
+}
+
+// Append-only activity history. Application code never updates or deletes rows.
+model AuditLog {
+  id          String   @id @default(cuid())
+  tenantId    String?
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  actor  User?   @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+}
+
+// ───────────── Attendance (Phase 3) ─────────────
+// Rules (ADR 0005): one session per class per date; LATE counts as attended;
+// EXCUSED and cancelled sessions are excluded from percentages.
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+model AttendanceSession {
+  id          String   @id @default(cuid())
+  tenantId    String
+  classId     String
+  // Calendar date in the tenant's time zone.
+  date        DateTime @db.Date
+  topic       String?
+  note        String?
+  cancelled   Boolean  @default(false)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant  Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  class   Class              @relation(fields: [classId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  records AttendanceRecord[]
+
+  @@unique([classId, date])
+  @@unique([id, tenantId])
+  @@index([tenantId, date])
+}
+
+model AttendanceRecord {
+  id          String           @id @default(cuid())
+  tenantId    String
+  sessionId   String
+  studentId   String
+  status      AttendanceStatus
+  remark      String?
+  markedById  String?
+  markedAt    DateTime         @default(now())
+  updatedById String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  tenant  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  session AttendanceSession        @relation(fields: [sessionId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  student StudentProfile           @relation(fields: [studentId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  changes AttendanceRecordChange[]
+
+  @@unique([sessionId, studentId])
+  @@unique([id, tenantId])
+  @@index([tenantId, studentId])
+}
+
+// Append-only history of every create/change to an attendance record.
+model AttendanceRecordChange {
+  id          String            @id @default(cuid())
+  tenantId    String
+  recordId    String
+  fromStatus  AttendanceStatus?
+  toStatus    AttendanceStatus
+  fromRemark  String?
+  toRemark    String?
+  changedById String?
+  changedAt   DateTime          @default(now())
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  record AttendanceRecord @relation(fields: [recordId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@index([recordId])
+}
+
+// ───────────── Online exams (Phase 4) ─────────────
+// Policy (ADR 0006): one attempt per student; deadline = min(start + duration, endsAt),
+// enforced on the server; answers autosave; questions are frozen once published.
+
+enum ExamStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+  CANCELLED
+}
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  SHORT_ANSWER
+  LONG_ANSWER
+}
+
+enum SubmissionStatus {
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+}
+
+model Exam {
+  id              String     @id @default(cuid())
+  tenantId        String
+  classId         String
+  subjectId       String?
+  title           String
+  instructions    String?
+  startsAt        DateTime
+  endsAt          DateTime
+  durationMinutes Int
+  totalMarks      Float      @default(0)
+  passMarks       Float?
+  status          ExamStatus @default(DRAFT)
+  publishedAt     DateTime?
+  closedAt        DateTime?
+  createdById     String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  class       Class            @relation(fields: [classId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  subject     Subject?         @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  questions   Question[]
+  submissions ExamSubmission[]
+
+  @@unique([id, tenantId])
+  @@index([tenantId, classId])
+  @@index([tenantId, startsAt])
+}
+
+model Question {
+  id          String       @id @default(cuid())
+  tenantId    String
+  examId      String
+  type        QuestionType
+  prompt      String
+  marks       Float
+  position    Int
+  // Model answer / marking guide for written questions. Never sent to students.
+  modelAnswer String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  tenant  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  exam    Exam             @relation(fields: [examId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  options QuestionOption[]
+  answers Answer[]
+
+  @@unique([id, tenantId])
+  @@index([examId, position])
+}
+
+model QuestionOption {
+  id         String  @id @default(cuid())
+  tenantId   String
+  questionId String
+  text       String
+  // Answer key. Never sent to students.
+  isCorrect  Boolean @default(false)
+  position   Int
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@index([questionId, position])
+}
+
+model ExamSubmission {
+  id          String           @id @default(cuid())
+  tenantId    String
+  examId      String
+  studentId   String
+  status      SubmissionStatus @default(IN_PROGRESS)
+  startedAt   DateTime         @default(now())
+  deadlineAt  DateTime
+  submittedAt DateTime?
+  lastSavedAt DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  exam    Exam           @relation(fields: [examId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  student StudentProfile @relation(fields: [studentId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  answers Answer[]
+  result  Result?
+
+  @@unique([examId, studentId])
+  @@unique([id, tenantId])
+  @@index([tenantId, studentId])
+}
+
+model Answer {
+  id                String    @id @default(cuid())
+  tenantId          String
+  submissionId      String
+  questionId        String
+  selectedOptionIds String[]  @default([])
+  textAnswer        String?
+  // Marking (Phase 5). autoMarks is set for objective questions; awardedMarks is what counts.
+  autoMarks         Float?
+  awardedMarks      Float?
+  feedback          String?
+  markedById        String?
+  markedAt          DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  submission ExamSubmission @relation(fields: [submissionId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  question   Question       @relation(fields: [questionId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@unique([submissionId, questionId])
+}
+
+// ───────────── Results & notifications (Phase 5) ─────────────
+
+enum ResultStatus {
+  DRAFT
+  PUBLISHED
+}
+
+// One per finished submission. Students only ever see PUBLISHED results.
+model Result {
+  id            String       @id @default(cuid())
+  tenantId      String
+  submissionId  String       @unique
+  obtainedMarks Float        @default(0)
+  totalMarks    Float        @default(0)
+  percentage    Float        @default(0)
+  passed        Boolean?
+  // Written answers still waiting for a mark. Publishing requires 0.
+  pendingCount  Int          @default(0)
+  status        ResultStatus @default(DRAFT)
+  remarks       String?
+  version       Int          @default(1)
+  markedById    String?
+  markedAt      DateTime?
+  publishedAt   DateTime?
+  publishedById String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  submission ExamSubmission @relation(fields: [submissionId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@unique([submissionId, tenantId])
+  @@index([tenantId, status])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  tenantId  String
+  userId    String
+  type      String
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  emailedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId, readAt])
+  @@index([emailedAt, createdAt])
+}
+
+// ───────────── Platform (Phase 6) ─────────────
+
+// Fixed-window rate limiting shared by every server instance (works on serverless too).
+model RateLimit {
+  key         String   @id
+  count       Int
+  windowStart DateTime
+
+  @@index([windowStart])
+}
