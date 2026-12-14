@@ -3,9 +3,11 @@ import type { Adapter } from "next-auth/adapters";
 import Google from "next-auth/providers/google";
 import Nodemailer from "next-auth/providers/nodemailer";
 import { PrismaAdapter } from "@auth/prisma-adapter";
+import { cookies } from "next/headers";
 import { createTransport } from "nodemailer";
 import { db } from "@/lib/db";
 import { isAllowlistedAdmin } from "@/server/services/platform-admin";
+import { agentMailReady, mailboxDelivers, sendMail, SIGN_IN_LINK_COOKIE } from "@/server/mailer";
 
 declare module "next-auth" {
   interface Session {
@@ -36,6 +38,17 @@ providers.push(
     from: process.env.EMAIL_FROM || "TuitionHub <no-reply@localhost>",
     maxAge: 30 * 60, // links expire after 30 minutes
     async sendVerificationRequest({ identifier, url, provider }) {
+      const message = {
+        to: identifier,
+        subject: "Your TuitionHub sign-in link",
+        text: `Sign in to TuitionHub:\n${url}\n\nThis link expires in 30 minutes. If you did not request it, ignore this email.`,
+        html: `<p>Sign in to TuitionHub:</p><p><a href="${url}">Sign in</a></p><p>This link expires in 30 minutes. If you did not request it, you can ignore this email.</p>`,
+      };
+      if (agentMailReady()) {
+        const sent = await sendMail(message);
+        if (!sent) throw new Error("Could not send the sign-in email");
+        return;
+      }
       if (!process.env.EMAIL_SERVER) {
         if (process.env.NODE_ENV === "production") {
           throw new Error("EMAIL_SERVER is not configured");
@@ -43,14 +56,19 @@ providers.push(
         console.info(`\n[dev] Magic sign-in link for ${identifier}:\n${url}\n`);
         return;
       }
+      if (!mailboxDelivers()) {
+        const jar = await cookies();
+        jar.set(SIGN_IN_LINK_COOKIE, url, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/signin",
+          maxAge: 60 * 10,
+        });
+        return;
+      }
       const transport = createTransport(provider.server);
-      await transport.sendMail({
-        to: identifier,
-        from: provider.from,
-        subject: "Your TuitionHub sign-in link",
-        text: `Sign in to TuitionHub:\n${url}\n\nThis link expires in 30 minutes. If you did not request it, ignore this email.`,
-        html: `<p>Sign in to TuitionHub:</p><p><a href="${url}">Sign in</a></p><p>This link expires in 30 minutes. If you did not request it, you can ignore this email.</p>`,
-      });
+      await transport.sendMail({ ...message, from: provider.from });
     },
   }),
 );

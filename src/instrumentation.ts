@@ -11,7 +11,7 @@ export async function register() {
       throw new Error(`Invalid configuration:\n- ${result.problems.join("\n- ")}`);
     }
   } else {
-    logger.info("Server starting", { env: result.env.NODE_ENV, google: Boolean(result.env.AUTH_GOOGLE_ID), email: Boolean(result.env.EMAIL_SERVER) });
+    logger.info("Server starting", { env: result.env.NODE_ENV, google: Boolean(result.env.AUTH_GOOGLE_ID), email: Boolean(result.env.EMAIL_SERVER || result.env.AGENTMAIL_API_KEY) });
   }
 }
 

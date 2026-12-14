@@ -14,6 +14,8 @@ const schema = z
     AUTH_GOOGLE_SECRET: z.string().optional(),
     EMAIL_SERVER: z.string().optional(),
     EMAIL_FROM: z.string().optional(),
+    AGENTMAIL_API_KEY: z.string().optional(),
+    AGENTMAIL_INBOX: z.string().optional(),
     PLATFORM_ADMIN_EMAILS: z.string().optional(),
     SUPPORT_EMAIL: z.string().email().optional(),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional(),
@@ -24,8 +26,10 @@ const schema = z
     if (env.NODE_ENV !== "production" || env.E2E === "1") return;
     if (!env.AUTH_URL?.startsWith("https://")) ctx.addIssue({ code: "custom", path: ["AUTH_URL"], message: "must be the public https:// URL in production" });
     if (Boolean(env.AUTH_GOOGLE_ID) !== Boolean(env.AUTH_GOOGLE_SECRET)) ctx.addIssue({ code: "custom", path: ["AUTH_GOOGLE_SECRET"], message: "set both AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET" });
-    if (!env.EMAIL_SERVER) ctx.addIssue({ code: "custom", path: ["EMAIL_SERVER"], message: "required in production (sign-in links and invitations are emailed)" });
-    if (env.EMAIL_SERVER && !env.EMAIL_FROM) ctx.addIssue({ code: "custom", path: ["EMAIL_FROM"], message: "set the sender address" });
+    const emailReady = Boolean(env.EMAIL_SERVER || env.AGENTMAIL_API_KEY);
+    if (!emailReady) ctx.addIssue({ code: "custom", path: ["EMAIL_SERVER"], message: "required in production (sign-in links and invitations are emailed)" });
+    if (emailReady && !env.EMAIL_FROM) ctx.addIssue({ code: "custom", path: ["EMAIL_FROM"], message: "set the sender address" });
+    if (env.AGENTMAIL_API_KEY && !env.AGENTMAIL_INBOX) ctx.addIssue({ code: "custom", path: ["AGENTMAIL_INBOX"], message: "set the AgentMail inbox address" });
     if (/change-me|dev-only/i.test(env.AUTH_SECRET)) ctx.addIssue({ code: "custom", path: ["AUTH_SECRET"], message: "is a development placeholder" });
   });
 

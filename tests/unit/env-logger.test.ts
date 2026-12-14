@@ -21,6 +21,7 @@ describe("configuration validation", () => {
       for (const key of ["AUTH_URL", "EMAIL_SERVER", "AUTH_SECRET", "AUTH_GOOGLE_SECRET"]) expect(text).toContain(key);
     }
     expect(validateEnv({ ...base, NODE_ENV: "production", AUTH_URL: "https://app.example.com", EMAIL_SERVER: "smtp://x", EMAIL_FROM: "a@b.co" }).ok).toBe(true);
+    expect(validateEnv({ ...base, NODE_ENV: "production", AUTH_URL: "https://app.example.com", AGENTMAIL_API_KEY: "key", AGENTMAIL_INBOX: "tuitionhub@agentmail.to", EMAIL_FROM: "TuitionHub <tuitionhub@agentmail.to>" }).ok).toBe(true);
   });
 });
 

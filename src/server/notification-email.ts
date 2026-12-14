@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { appBaseUrl } from "@/lib/app-url";
 import { db } from "@/lib/db";
-import { escapeHtml, sendMail } from "./mailer";
+import { escapeHtml, mailConfigured, sendMail } from "./mailer";
 
 /**
  * Email notifications that haven't been emailed yet (best effort, after the request).
@@ -10,7 +10,7 @@ import { escapeHtml, sendMail } from "./mailer";
  * turning email on later doesn't flood people with old messages.
  */
 export async function dispatchNotificationEmails(baseUrl: string, now = new Date()) {
-  if (!process.env.EMAIL_SERVER) return 0;
+  if (!mailConfigured()) return 0;
   const pending = await db.notification.findMany({
     where: { emailedAt: null, createdAt: { gte: new Date(now.getTime() - 60 * 60_000) } },
     take: 100,
@@ -36,7 +36,7 @@ export async function dispatchNotificationEmails(baseUrl: string, now = new Date
 
 /** Call from a server action after anything that may create notifications. Sends after the response. */
 export async function queueNotificationEmails() {
-  if (!process.env.EMAIL_SERVER) return;
+  if (!mailConfigured()) return;
   const base = await appBaseUrl();
   after(async () => {
     try {
