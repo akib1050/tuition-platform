@@ -62,3 +62,12 @@ CLAUDE.local.md
 # Scratch / old archives
 /_to_delete/
 *.tgz
+
+# Agent skills installed locally
+.agents/
+.grok/
+skills-lock.json
+.neon
+
+.vercel
+.env*
