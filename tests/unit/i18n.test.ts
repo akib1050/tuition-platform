@@ -10,7 +10,8 @@ const ENGLISH_ONLY = [/src\/app\/admin\//, /src\/app\/(terms|privacy|support)\//
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const p = path.join(dir, e.name);
+    // Forward slashes on every OS, so the ENGLISH_ONLY patterns also match on Windows.
+    const p = path.join(dir, e.name).replaceAll(path.sep, "/");
     return e.isDirectory() ? sourceFiles(p) : p.endsWith(".tsx") ? [p] : [];
   });
 }

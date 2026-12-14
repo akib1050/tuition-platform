@@ -49,3 +49,16 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /backups/
+
+# AI agent / planning context files (local only; README.md, docs/, AGENTS.md and
+# tuition_platform_project_initiation.md stay tracked). Add new context files here.
+CLAUDE.md
+CLAUDE.local.md
+/.claude/
+/.cursor/
+/.windsurf/
+/.github/copilot-instructions.md
+
+# Scratch / old archives
+/_to_delete/
+*.tgz

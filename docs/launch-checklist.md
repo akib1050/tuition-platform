@@ -13,7 +13,7 @@
 - [x] Load test run; capacity guidance written
 
 ## Needs you (accounts, decisions, people) ⏳
-- [ ] Run locally once (`npm install`, `npm run db:migrate`) to confirm the hand-written migrations match Prisma (CI checks this too)
+- [x] Run locally once (`npm install`, `npm run db:migrate`) to confirm the hand-written migrations match Prisma (CI checks this too). Done 2026-12-14: no drift, 143/143 tests pass
 - [ ] Create the GitHub repo (private) and turn on branch protection that requires CI
 - [ ] Choose hosting: Vercel or Docker, plus a managed Postgres in Singapore. Create staging and production
 - [ ] Email provider: verify the domain (SPF/DKIM/DMARC) and set `EMAIL_SERVER` and `EMAIL_FROM`
