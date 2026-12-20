@@ -10,6 +10,7 @@
 - [x] Draft Terms, Privacy and Support pages; branded portal sign-in; brand theming
 - [x] Platform admin: usage, portal detail, security events, account lookup; admin rights follow `PLATFORM_ADMIN_EMAILS` on every request
 - [x] Student sign-up with teacher approval (off by default per portal; ADR 0009)
+- [x] Several teachers per portal: invite, turn access off/on, assign to classes; plans set by hand in the admin area (ADR 0010)
 - [x] CI: lint, typecheck, migration drift, unit + integration, build, end-to-end, dependency audit
 - [x] Load test run; capacity guidance written
 
@@ -25,5 +26,6 @@
 - [ ] Uptime monitor on `/api/health`; log drain; optional error tracker
 - [ ] Turn on provider PITR; schedule daily `scripts/backup.sh` to off-site storage; run the restore drill on staging
 - [ ] Load test on staging hardware before the first big exam
-- [ ] Payments: choose the provider and pricing (not built yet)
+- [ ] Payments: choose the provider and pricing (not built yet). Until then, set each portal's plan by hand in the admin area
+- [ ] Decide what each plan allows (open decision 9). Nothing is limited by plan yet
 - [ ] Product name, logo and domain (the "TuitionHub" working title is a placeholder)

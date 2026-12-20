@@ -97,6 +97,10 @@ export const inviteSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email("Enter the student's email address.")),
 });
 
+export const inviteTeacherSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email("Enter the teacher's email address.")),
+});
+
 // ───────────── Student join requests ─────────────
 
 /** What a student types when asking to join a portal. Their email comes from the session, never the form. */

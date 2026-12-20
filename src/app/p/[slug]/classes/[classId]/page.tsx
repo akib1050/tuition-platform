@@ -5,7 +5,8 @@ import { requireTenantRole } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { runOrNotFound } from "@/lib/forms/run-action";
 import { getClass, listEnrollableStudents } from "@/server/services/classes";
-import { dropAction, enrollAction, setClassStatusAction } from "../actions";
+import { listAssignableTeachers } from "@/server/services/teachers";
+import { dropAction, enrollAction, setClassStatusAction, setClassTeachersAction } from "../actions";
 import { EnrollForm } from "./enroll-form";
 import { Archive, ArchiveRestore, BarChart3, ClipboardCheck, FilePlus2, Pencil, UserMinus, UserPlus } from "lucide-react";
 import { getT } from "@/lib/i18n/server";
@@ -17,10 +18,12 @@ export default async function ClassPage(props: PageProps<"/p/[slug]/classes/[cla
   const { slug, classId } = await props.params;
   const sp = await props.searchParams;
   const ctx = await requireTenantRole(slug, "OWNER", "TEACHER");
-  const [k, enrollable] = await Promise.all([
+  const [k, enrollable, teachers] = await Promise.all([
     runOrNotFound(() => getClass(db, ctx, classId)),
     listEnrollableStudents(db, ctx, classId),
+    listAssignableTeachers(db, ctx),
   ]);
+  const assigned = new Set(k.teachers.map((x) => x.teacher.id));
   const archived = k.status === "ARCHIVED";
   const statusAction = setClassStatusAction.bind(null, slug, k.id);
 
@@ -97,6 +100,20 @@ export default async function ClassPage(props: PageProps<"/p/[slug]/classes/[cla
             )}
             {k.description && <p className="whitespace-pre-line text-slate-600">{k.description}</p>}
           </section>
+          {!archived && teachers.length > 1 && (
+            <section className="card space-y-3 text-sm">
+              <h2 className="font-medium">{t("Teachers of this class")}</h2>
+              <form action={setClassTeachersAction.bind(null, slug, k.id)} className="space-y-2">
+                {teachers.map((x) => (
+                  <label key={x.id} className="flex items-center gap-2">
+                    <input type="checkbox" name="teacherIds" value={x.id} defaultChecked={assigned.has(x.id)} className="h-4 w-4 rounded border-slate-300" />
+                    {x.displayName}
+                  </label>
+                ))}
+                <SubmitButton className="btn-secondary btn-sm" pendingText={t("Saving…")}>{t("Save teachers")}</SubmitButton>
+              </form>
+            </section>
+          )}
         </aside>
       </div>
     </>

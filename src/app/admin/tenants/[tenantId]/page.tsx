@@ -6,10 +6,17 @@ import { requirePlatformAdmin } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { AppError } from "@/server/errors";
 import { getTenantForAdmin } from "@/server/services/platform-admin";
-import { setTenantStatusAction } from "../../actions";
+import { setTenantPlanAction, setTenantStatusAction } from "../../actions";
 import { getT } from "@/lib/i18n/server";
 
 export const metadata = { title: "Portal · Platform admin" };
+
+const PLANS = [
+  { value: "TRIAL", label: "Trial" },
+  { value: "ACTIVE", label: "Paid (active)" },
+  { value: "PAST_DUE", label: "Payment overdue" },
+  { value: "CANCELLED", label: "Cancelled" },
+] as const;
 
 export default async function AdminTenantPage(props: PageProps<"/admin/tenants/[tenantId]">) {
   const t = await getT();
@@ -49,6 +56,17 @@ export default async function AdminTenantPage(props: PageProps<"/admin/tenants/[
             </ul>
             <p className="mt-4 text-slate-500">{t("Created")}{" "}{fmt.format(tn.createdAt)}{" "}{t("UTC · last activity")}{" "}{tn.lastActivity ? `${fmt.format(tn.lastActivity)} UTC` : "—"}</p>
             {tn.contactEmail && <p className="text-slate-500">{t("Contact:")}{" "}{tn.contactEmail}</p>}
+            <form action={setTenantPlanAction} className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-4">
+              <input type="hidden" name="tenantId" value={tn.id} />
+              <div className="space-y-1">
+                <label htmlFor="plan" className="block font-medium">{t("Plan")}</label>
+                <select id="plan" name="plan" defaultValue={tn.subscriptionStatus} className="input w-auto">
+                  {PLANS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                </select>
+              </div>
+              <SubmitButton className="btn-secondary" pendingText="Saving…">{t("Save plan")}</SubmitButton>
+              <p className="w-full text-xs text-slate-500">{t("Set by hand until online payments exist. It's a record only: nothing in the portal is limited by plan yet.")}</p>
+            </form>
           </section>
           <section className="card text-sm">
             <h2 className="font-medium">{t("Recent activity")}{" "}<span className="font-normal text-slate-500">{t("(action types only)")}</span></h2>

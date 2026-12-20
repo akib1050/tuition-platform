@@ -63,6 +63,11 @@ The full requirements are in [`tuition_platform_project_initiation.md`](./tuitio
     them in classes) or reject with an optional reason the student sees.
   - Platform admins see join-request counts only, never who asked.
   - The rules are in `docs/adr/0009-student-self-registration.md`.
+- **Teachers and plans (after Phase 6):**
+  - Owners invite teachers from the **Teachers** page. Teachers can do everything except settings, data export and managing teachers.
+  - Owners can turn a teacher's access off and on again. Each class's page lets you choose its teachers.
+  - Platform admins set each portal's plan by hand until payments exist. Nothing is limited by plan yet.
+  - The rules are in `docs/adr/0010-teachers-and-plans.md`.
 
 ## Stack
 
@@ -123,6 +128,7 @@ src/app/                 routes
   p/[slug]/              tenant area (layout enforces membership)
     students/ classes/ subjects/ attendance/ exams/ results/ notifications/ profile/ settings/
     students/requests/   approve or reject join requests
+    teachers/            invite teachers, turn their access off or on (owner only)
   admin/                 platform administration
   api/auth/[...nextauth] Auth.js
 src/lib/auth/            Auth.js config (index.ts) and server guards (guards.ts)
@@ -146,7 +152,7 @@ docs/adr/                architecture decision records
 ## Next phases
 
 - After launch: online payments (choose a provider), file uploads for logos, parent/guardian accounts, and SMS notifications.
-- Not decided yet: inviting extra teachers to a portal (open decision 4 in §17 of the initiation document).
+- Not decided yet: what each plan allows (open decision 9), and whether teachers should see only their own classes.
 
 See §12 of the initiation document.
 

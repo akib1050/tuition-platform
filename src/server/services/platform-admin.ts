@@ -1,5 +1,5 @@
 import type { Db } from "@/lib/db";
-import type { TenantStatus } from "@/generated/prisma/client";
+import type { SubscriptionStatus, TenantStatus } from "@/generated/prisma/client";
 import { forbiddenError, notFoundError } from "@/server/errors";
 import { writeAudit } from "./audit";
 
@@ -51,6 +51,24 @@ export async function setTenantStatus(db: Db, actor: PlatformActor, tenantId: st
       entityType: "Tenant",
       entityId: tenantId,
       metadata: { from: existing.status, to: status },
+    });
+  });
+}
+
+/**
+ * Set a portal's plan by hand, until online payments exist. It's a record for the platform team:
+ * nothing in the app is limited by plan yet.
+ */
+export async function setTenantPlan(db: Db, actor: PlatformActor, tenantId: string, plan: SubscriptionStatus) {
+  assertPlatformAdmin(actor);
+  return db.$transaction(async (tx) => {
+    const existing = await tx.tenant.findUnique({ where: { id: tenantId }, select: { subscriptionStatus: true } });
+    if (!existing) throw notFoundError("Tenant not found");
+    if (existing.subscriptionStatus === plan) return;
+    await tx.tenant.update({ where: { id: tenantId }, data: { subscriptionStatus: plan } });
+    await writeAudit(tx, {
+      tenantId, actorUserId: actor.userId, action: "tenant.plan_changed", entityType: "Tenant", entityId: tenantId,
+      metadata: { from: existing.subscriptionStatus, to: plan },
     });
   });
 }
@@ -134,7 +152,7 @@ export async function getTenantForAdmin(db: Db, actor: PlatformActor, tenantId: 
   return { ...tenant, lastActivity: lastActivity?.createdAt ?? null, recent, pendingJoinRequests };
 }
 
-const SECURITY_ACTIONS = ["account.deactivated", "account.reactivated", "account.signed_out_everywhere", "tenant.suspended", "tenant.reactivated", "result.corrected", "invitation.revoked", "exam.cancelled"];
+const SECURITY_ACTIONS = ["account.deactivated", "account.reactivated", "account.signed_out_everywhere", "tenant.suspended", "tenant.reactivated", "tenant.plan_changed", "tenant.exported", "result.corrected", "invitation.revoked", "exam.cancelled"];
 
 export async function listSecurityEvents(db: Db, actor: PlatformActor) {
   assertPlatformAdmin(actor);
