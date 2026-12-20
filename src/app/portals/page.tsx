@@ -4,6 +4,7 @@ import { SiteHeader } from "@/components/site-header";
 import { requireUser } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { listPortalsForUser } from "@/server/services/tenants";
+import { listMyPendingJoinRequests } from "@/server/services/join-requests";
 import { Plus } from "lucide-react";
 import { getT } from "@/lib/i18n/server";
 
@@ -15,7 +16,11 @@ export default async function PortalsPage() {
   const t = await getT();
   const user = await requireUser("/portals");
   const portals = await listPortalsForUser(db, user.id);
-  if (portals.length === 0) redirect("/onboarding");
+  if (portals.length === 0) {
+    // A student waiting on a join request has no portal yet: show them their request, not the teacher wizard.
+    const [waiting] = await listMyPendingJoinRequests(db, user.id);
+    redirect(waiting ? `/join/${waiting.tenant.slug}` : "/onboarding");
+  }
   if (portals.length === 1 && portals[0].status === "ACTIVE") redirect(`/p/${portals[0].slug}`);
 
   return (

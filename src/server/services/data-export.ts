@@ -9,7 +9,7 @@ import { assertRole, type TenantContext } from "./tenant-access";
 export async function exportTenantData(db: Db, ctx: TenantContext) {
   assertRole(ctx, "OWNER");
   const where = { tenantId: ctx.tenant.id };
-  const [tenant, members, students, subjects, classes, enrollments, sessions, records, exams, submissions, results, invitations, audit] = await Promise.all([
+  const [tenant, members, students, subjects, classes, enrollments, sessions, records, exams, submissions, results, invitations, joinRequests, audit] = await Promise.all([
     db.tenant.findUniqueOrThrow({ where: { id: ctx.tenant.id } }),
     db.membership.findMany({ where, select: { role: true, status: true, createdAt: true, user: { select: { name: true, email: true } } } }),
     db.studentProfile.findMany({ where, orderBy: { studentCode: "asc" } }),
@@ -22,6 +22,7 @@ export async function exportTenantData(db: Db, ctx: TenantContext) {
     db.examSubmission.findMany({ where, include: { answers: true } }),
     db.result.findMany({ where }),
     db.invitation.findMany({ where, select: { email: true, role: true, studentId: true, createdAt: true, expiresAt: true, acceptedAt: true, revokedAt: true } }),
+    db.joinRequest.findMany({ where, orderBy: { createdAt: "asc" }, omit: { pendingKey: true } }),
     db.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, take: 5000, select: { action: true, entityType: true, entityId: true, actorUserId: true, createdAt: true } }),
   ]);
   await writeAudit(db, { tenantId: ctx.tenant.id, actorUserId: ctx.userId, action: "tenant.exported", entityType: "Tenant", entityId: ctx.tenant.id });
@@ -31,6 +32,6 @@ export async function exportTenantData(db: Db, ctx: TenantContext) {
     exportedAt: new Date().toISOString(),
     tenant, members, students, subjects, classes, enrollments,
     attendance: { sessions, records },
-    exams, submissions, results, invitations, auditLog: audit,
+    exams, submissions, results, invitations, joinRequests, auditLog: audit,
   };
 }

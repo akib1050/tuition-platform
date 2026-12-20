@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { formValues, toFormState, type FormState } from "@/lib/forms/action-state";
 import { runOrNotFound } from "@/lib/forms/run-action";
 import { createClass, dropEnrollment, enrollStudents, setClassStatus, updateClass } from "@/server/services/classes";
+import { setClassTeachers } from "@/server/services/teachers";
 
 const classFields = (v: Record<string, string>, fd: FormData) => ({
   name: v.name ?? "",
@@ -61,6 +62,12 @@ export async function enrollAction(slug: string, classId: string, _prev: FormSta
   } catch (err) {
     return toFormState(err, {});
   }
+}
+
+export async function setClassTeachersAction(slug: string, classId: string, fd: FormData) {
+  const ctx = await requireTenantRole(slug, "OWNER", "TEACHER");
+  await runOrNotFound(() => setClassTeachers(db, ctx, classId, fd.getAll("teacherIds").map(String)));
+  revalidatePath(`/p/${slug}/classes/${classId}`);
 }
 
 export async function dropAction(slug: string, classId: string, studentId: string) {

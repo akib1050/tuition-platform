@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { slugSchema, suggestSlug, createTenantSchema, updateTenantSettingsSchema } from "@/lib/validation/tenant";
 import { safeCallbackUrl } from "@/lib/safe-redirect";
-import { isAllowlistedAdmin } from "@/server/services/platform-admin";
+import { hasPlatformAdminAccess, isAllowlistedAdmin } from "@/server/services/platform-admin";
 
 describe("slug validation", () => {
   it.each(["rahman-coaching", "abc", "physics-101"])("accepts %s", (s) => {
@@ -60,6 +60,15 @@ describe("platform admin allow-list", () => {
     expect(isAllowlistedAdmin("Owner@Example.com", "a@b.com, owner@example.com")).toBe(true);
     expect(isAllowlistedAdmin("other@example.com", "owner@example.com")).toBe(false);
     expect(isAllowlistedAdmin("owner@example.com", "")).toBe(false);
+  });
+
+  it("revokes access as soon as an admin is removed from the list", () => {
+    const admin = { email: "owner@example.com", isPlatformAdmin: true };
+    expect(hasPlatformAdminAccess(admin, "owner@example.com")).toBe(true);
+    expect(hasPlatformAdminAccess(admin, "someone-else@example.com")).toBe(false);
+    expect(hasPlatformAdminAccess(admin, "")).toBe(false);
+    // Being listed alone isn't enough until sign-in has granted the flag.
+    expect(hasPlatformAdminAccess({ email: "owner@example.com", isPlatformAdmin: false }, "owner@example.com")).toBe(false);
   });
 });
 

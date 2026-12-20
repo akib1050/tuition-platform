@@ -100,7 +100,7 @@ export async function getStudent(db: Db, ctx: TenantContext, studentId: string) 
   return student;
 }
 
-async function nextStudentCode(tx: Prisma.TransactionClient, tenantId: string) {
+export async function nextStudentCode(tx: Prisma.TransactionClient, tenantId: string) {
   const rows = await tx.$queryRaw<{ max: number | null }[]>`
     SELECT MAX(CAST(SUBSTRING("studentCode" FROM 3) AS INTEGER)) AS max
     FROM "StudentProfile"

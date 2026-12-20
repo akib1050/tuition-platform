@@ -17,8 +17,8 @@ import { getT } from "@/lib/i18n/server";
 export const metadata = { title: "Accept invitation", robots: { index: false } };
 
 const STATE_MESSAGE = {
-  expired: "This invitation has expired. Ask your teacher to send a new one.",
-  revoked: "This invitation was cancelled. Ask your teacher for a new one.",
+  expired: "This invitation has expired. Ask for a new one.",
+  revoked: "This invitation was cancelled. Ask for a new one.",
   accepted: "This invitation has already been used.",
   unavailable: "This portal is currently unavailable.",
 } as const;
@@ -80,7 +80,9 @@ export default async function InvitePage(props: PageProps<"/invite/[token]">) {
               <div>
                 <p className="text-sm text-slate-500">{t("You're invited to")}</p>
                 <h1 className="text-xl font-semibold">{invite.tenantName}</h1>
-                {invite.studentName && <p className="mt-1 text-sm text-slate-600">{t("as student")}{" "}<strong>{invite.studentName}</strong></p>}
+                {invite.role === "TEACHER"
+                  ? <p className="mt-1 text-sm text-slate-600">{t("as a teacher")}</p>
+                  : invite.studentName && <p className="mt-1 text-sm text-slate-600">{t("as student")}{" "}<strong>{invite.studentName}</strong></p>}
               </div>
               {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
               {!user ? (

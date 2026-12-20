@@ -6,7 +6,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import { cookies } from "next/headers";
 import { createTransport } from "nodemailer";
 import { db } from "@/lib/db";
-import { isAllowlistedAdmin } from "@/server/services/platform-admin";
+import { hasPlatformAdminAccess, isAllowlistedAdmin } from "@/server/services/platform-admin";
 import { agentMailReady, mailboxDelivers, sendMail, SIGN_IN_LINK_COOKIE } from "@/server/mailer";
 
 declare module "next-auth" {
@@ -91,15 +91,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     async session({ session, user }) {
       session.user.id = user.id;
-      session.user.isPlatformAdmin = Boolean(user.isPlatformAdmin);
+      // Checked on every request, so de-listing an admin takes effect without waiting for sign-out.
+      session.user.isPlatformAdmin = hasPlatformAdminAccess(user);
       session.user.isActive = user.isActive !== false;
       return session;
     },
   },
   events: {
     async signIn({ user }) {
-      if (user.id && !user.isPlatformAdmin && isAllowlistedAdmin(user.email)) {
-        await db.user.update({ where: { id: user.id }, data: { isPlatformAdmin: true } });
+      // Keep the stored flag in step with the allowlist: grant when listed, clear when not.
+      const listed = isAllowlistedAdmin(user.email);
+      if (user.id && Boolean(user.isPlatformAdmin) !== listed) {
+        await db.user.update({ where: { id: user.id }, data: { isPlatformAdmin: listed } });
       }
     },
   },

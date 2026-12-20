@@ -32,7 +32,9 @@ export default async function TenantLayout(props: LayoutProps<"/p/[slug]">) {
           { href: `${base}/exams`, label: "Exams" },
           { href: `${base}/subjects`, label: "Subjects" },
           { href: `${base}/profile`, label: "My profile" },
-          ...(role === "OWNER" ? [{ href: `${base}/settings`, label: "Settings" }] : []),
+          ...(role === "OWNER"
+            ? [{ href: `${base}/teachers`, label: "Teachers" }, { href: `${base}/settings`, label: "Settings" }]
+            : []),
         ];
 
   return (

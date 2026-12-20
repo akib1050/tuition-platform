@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Db } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
 import { inviteSchema } from "@/lib/validation/academic";
 import { conflictError, forbiddenError, notFoundError } from "@/server/errors";
 import { parseOrThrow } from "@/server/validation";
@@ -84,7 +85,7 @@ export async function getInvitationPreview(db: Db, token: string, now = new Date
   const inv = await db.invitation.findUnique({
     where: { tokenHash: hashToken(token) },
     select: {
-      email: true, expiresAt: true, acceptedAt: true, revokedAt: true,
+      email: true, role: true, expiresAt: true, acceptedAt: true, revokedAt: true,
       tenant: { select: { name: true, slug: true, status: true } },
       student: { select: { fullName: true } },
     },
@@ -99,7 +100,7 @@ export async function getInvitationPreview(db: Db, token: string, now = new Date
         : inv.tenant.status !== "ACTIVE"
           ? "unavailable"
           : "valid";
-  return { state, email: inv.email, tenantName: inv.tenant.name, tenantSlug: inv.tenant.slug, studentName: inv.student?.fullName ?? null };
+  return { state, role: inv.role, email: inv.email, tenantName: inv.tenant.name, tenantSlug: inv.tenant.slug, studentName: inv.student?.fullName ?? null };
 }
 
 /**
@@ -124,6 +125,7 @@ export async function acceptInvitation(
     if (!args.userEmail || args.userEmail.toLowerCase() !== inv.email.toLowerCase()) {
       throw forbiddenError(`This invitation is for ${inv.email}. Sign in with that email address to accept it.`);
     }
+    if (inv.role === "TEACHER") return acceptTeacher(tx, inv, args.userId, now);
     if (inv.role !== "STUDENT" || !inv.studentId) throw conflictError("Unsupported invitation.");
 
     const student = await tx.studentProfile.findFirst({
@@ -158,4 +160,37 @@ export async function acceptInvitation(
     });
     return { tenantSlug: inv.tenant.slug };
   });
+}
+
+/** The teacher half of acceptInvitation: checks are already done, runs inside its transaction. */
+async function acceptTeacher(
+  tx: Prisma.TransactionClient,
+  inv: { id: string; tenantId: string; email: string; tenant: { slug: string } },
+  userId: string,
+  now: Date,
+) {
+  const membership = await tx.membership.findUnique({
+    where: { tenantId_userId: { tenantId: inv.tenantId, userId } },
+    select: { id: true, role: true },
+  });
+  if (membership?.role === "STUDENT") {
+    throw conflictError("You're a student in this portal. Ask the owner to invite a different email address as a teacher.");
+  }
+  if (membership?.role === "OWNER") throw conflictError("You already own this portal.");
+  if (membership) {
+    await tx.membership.update({ where: { id: membership.id }, data: { status: "ACTIVE" } });
+  } else {
+    await tx.membership.create({ data: { tenantId: inv.tenantId, userId, role: "TEACHER", status: "ACTIVE" } });
+  }
+  const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true } });
+  await tx.teacherProfile.upsert({
+    where: { tenantId_userId: { tenantId: inv.tenantId, userId } },
+    create: { tenantId: inv.tenantId, userId, displayName: user.name?.trim() || inv.email.split("@")[0] },
+    update: { isActive: true },
+  });
+  await tx.invitation.update({ where: { id: inv.id }, data: { acceptedAt: now, acceptedById: userId } });
+  await writeAudit(tx, {
+    tenantId: inv.tenantId, actorUserId: userId, action: "teacher.joined", entityType: "Invitation", entityId: inv.id,
+  });
+  return { tenantSlug: inv.tenant.slug };
 }

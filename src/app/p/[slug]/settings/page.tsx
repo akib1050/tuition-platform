@@ -5,7 +5,10 @@ import { STUDENT_FIELD_LABELS, STUDENT_SELF_EDITABLE } from "@/lib/validation/ac
 import { StudentFieldsForm } from "./student-fields-form";
 import { Download } from "lucide-react";
 import { SettingsForm } from "./settings-form";
-import { updateSettingsAction, updateStudentFieldsAction } from "./actions";
+import { updateJoinSettingsAction, updateSettingsAction, updateStudentFieldsAction } from "./actions";
+import { JoinSettingsForm } from "./join-settings-form";
+import { getJoinSettings } from "@/server/services/join-requests";
+import { appBaseUrl } from "@/lib/app-url";
 import { getT } from "@/lib/i18n/server";
 
 export const metadata = { title: "Portal settings" };
@@ -14,7 +17,9 @@ export default async function SettingsPage(props: PageProps<"/p/[slug]/settings"
   const t = await getT();
   const { slug } = await props.params;
   const ctx = await requireTenantRole(slug, "OWNER");
-  const [s, studentFields] = await Promise.all([getTenantSettings(db, ctx), getStudentEditableFields(db, ctx)]);
+  const [s, studentFields, join, baseUrl] = await Promise.all([
+    getTenantSettings(db, ctx), getStudentEditableFields(db, ctx), getJoinSettings(db, ctx), appBaseUrl(),
+  ]);
   const initial = Object.fromEntries(
     Object.entries({ ...s, createdAt: undefined }).map(([k, v]) => [k, v == null ? "" : String(v)]),
   );
@@ -27,6 +32,11 @@ export default async function SettingsPage(props: PageProps<"/p/[slug]/settings"
         action={updateStudentFieldsAction.bind(null, slug)}
         options={STUDENT_SELF_EDITABLE.map((f) => ({ value: f, label: STUDENT_FIELD_LABELS[f] }))}
         selected={studentFields}
+      />
+      <JoinSettingsForm
+        action={updateJoinSettingsAction.bind(null, slug)}
+        allowed={join.allowJoinRequests}
+        joinLink={`${baseUrl}/join/${s.slug}`}
       />
       <section className="card mt-6 space-y-3">
         <h2 className="font-medium">{t("Your data")}</h2>

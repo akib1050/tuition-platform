@@ -12,7 +12,7 @@
   - `/api/health` checks the database for uptime monitors.
 - **Rate limiting:**
   - A Postgres fixed-window counter (`RateLimit` table, one atomic upsert per check), so it works across instances and on serverless without Redis.
-  - Applied to sign-in links (per email and per IP), invitations, invitation acceptance, portal creation, slug checks, exam autosave and submit, and data export.
+  - Applied to sign-in links (per email and per IP), invitations, invitation acceptance, join requests (per user and per portal), portal creation, slug checks, exam autosave and submit, and data export.
 - **Headers:**
   - Strict CSP: `default-src 'self'`, no `unsafe-eval` in production, `frame-ancestors 'none'`.
   - Also HSTS, nosniff, X-Frame-Options and a minimal Permissions-Policy.
@@ -20,6 +20,8 @@
 - **Accounts:**
   - Users can "sign out of all devices".
   - Platform admins can deactivate an account, which deletes its sessions, and the account is treated as signed out everywhere.
+  - Platform-admin rights follow `PLATFORM_ADMIN_EMAILS` on every request. Removing an email takes the rights away at once, and the stored
+    flag is cleared at that person's next sign-in. (Added 2026-12-21: before this, removing an email didn't revoke anything.)
 - **Data rights:**
   - Owners can export their whole portal as JSON. Secrets and other tenants' data are excluded.
   - Deletion is an operator script with a dry run, a cascade delete and an audit entry.

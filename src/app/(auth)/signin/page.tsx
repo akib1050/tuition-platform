@@ -34,7 +34,9 @@ export default async function SignInPage(props: PageProps<"/signin">) {
   if (await getCurrentUser()) redirect(callbackUrl);
   const errorKey = typeof sp.error === "string" ? sp.error : undefined;
   // Coming from a portal link? Show that portal's public name and branding.
-  const portalSlug = /^\/p\/([a-z0-9-]{3,40})(?:[/?]|$)/.exec(callbackUrl)?.[1];
+  const portalMatch = /^\/(p|join)\/([a-z0-9-]{3,40})(?:[/?]|$)/.exec(callbackUrl);
+  const portalSlug = portalMatch?.[2];
+  const joining = portalMatch?.[1] === "join";
   const portal = portalSlug
     ? await db.tenant.findFirst({ where: { slug: portalSlug, status: "ACTIVE" }, select: { name: true, logoUrl: true, brandColor: true, description: true } })
     : null;
@@ -90,7 +92,11 @@ export default async function SignInPage(props: PageProps<"/signin">) {
         <div className="card space-y-6 shadow-[0_18px_40px_-20px_rgba(29,63,184,0.35)]">
           <div>
             <h1 className="text-xl font-semibold">{portal ? `Sign in to ${portal.name}` : t("Sign in")}</h1>
-            <p className="mt-1 text-sm text-slate-600">{portal ? t("Students: use the email address your teacher invited.") : t("Teachers and students use the same sign-in.")}</p>
+            <p className="mt-1 text-sm text-slate-600">{portal
+              ? joining
+                ? t("Sign in with your own email. Next, you'll send your request to join.")
+                : t("Students: use the email address your teacher invited.")
+              : t("Teachers and students use the same sign-in.")}</p>
           </div>
           {error && (
             <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">

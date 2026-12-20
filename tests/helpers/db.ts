@@ -5,7 +5,7 @@ export const testDb = createPrismaClient(process.env.TEST_DATABASE_URL);
 
 export async function resetDb() {
   await testDb.$executeRawUnsafe(
-    `TRUNCATE "RateLimit", "AuditLog", "Notification", "Result", "Answer", "ExamSubmission", "QuestionOption", "Question", "Exam", "AttendanceRecordChange", "AttendanceRecord", "AttendanceSession", "Invitation", "Enrollment", "ClassTeacher", "ClassSubject", "Class", "Subject", "StudentProfile", "TeacherProfile", "Membership", "Tenant", "Session", "Account", "VerificationToken", "User" CASCADE`,
+    `TRUNCATE "RateLimit", "AuditLog", "Notification", "JoinRequest", "Result", "Answer", "ExamSubmission", "QuestionOption", "Question", "Exam", "AttendanceRecordChange", "AttendanceRecord", "AttendanceSession", "Invitation", "Enrollment", "ClassTeacher", "ClassSubject", "Class", "Subject", "StudentProfile", "TeacherProfile", "Membership", "Tenant", "Session", "Account", "VerificationToken", "User" CASCADE`,
   );
 }
 
