@@ -1,8 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState, useTransition } from "react";
 import { Plus, X } from "lucide-react";
-import { SubmitButton } from "@/components/submit-button";
 import type { FormState } from "@/lib/forms/action-state";
 import { QUESTION_TYPE_LABEL, QUESTION_TYPES, type QuestionTypeValue } from "@/lib/validation/exams";
 import { useT } from "@/lib/i18n/client";
@@ -32,17 +31,27 @@ export function QuestionEditor({
   const t = useT();
   const [q, setQ] = useState<EditableQuestion>(initial ?? blank);
   const [round, setRound] = useState(0);
-  const [state, formAction] = useActionState(async (prev: FormState, fd: FormData) => {
-    const result = await action(prev, fd);
-    if (result.success) {
-      if (onDone) onDone();
-      else {
-        setQ((cur) => ({ ...blank, type: cur.type, marks: cur.marks })); // keep type & marks for the next question
-        setRound((r) => r + 1);
-      }
-    }
-    return result;
-  }, {});
+  const [state, setState] = useState<FormState>({});
+  const [pending, startTransition] = useTransition();
+
+  // Submitted with onSubmit rather than <form action>: React resets a form after a successful
+  // action, which would wipe these controlled fields' DOM values behind React's back.
+  function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const submitted = q;
+    const fd = new FormData();
+    fd.set("payload", JSON.stringify(submitted));
+    startTransition(async () => {
+      const result = await action(state, fd);
+      setState(result);
+      if (!result.success) return;
+      if (onDone) return onDone();
+      // Clear for the next question, keeping type and marks. If the teacher already started
+      // typing the next one while this was saving, leave their text alone.
+      setQ((cur) => (cur.prompt === submitted.prompt ? { ...blank, type: cur.type, marks: cur.marks } : cur));
+      setRound((r) => r + 1);
+    });
+  }
 
   const choice = q.type === "SINGLE_CHOICE" || q.type === "MULTIPLE_CHOICE";
   const written = q.type === "SHORT_ANSWER" || q.type === "LONG_ANSWER";
@@ -61,8 +70,7 @@ export function QuestionEditor({
   const id = (s: string) => `${s}-${round}-${initial ? "edit" : "new"}`;
 
   return (
-    <form action={formAction} className="space-y-4" noValidate>
-      <input type="hidden" name="payload" value={JSON.stringify(q)} />
+    <form onSubmit={submit} className="space-y-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
         <div>
           <label htmlFor={id("type")} className="block text-sm font-medium">{t("Question type")}</label>
@@ -151,7 +159,9 @@ export function QuestionEditor({
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton pendingText={t("Saving…")}>{!onDone && <Plus />}{submitLabel}</SubmitButton>
+        <button type="submit" className="btn-primary" disabled={pending} aria-disabled={pending}>
+          {pending ? t("Saving…") : <>{!onDone && <Plus />}{submitLabel}</>}
+        </button>
         {onDone && <button type="button" className="btn-ghost" onClick={onDone}>{t("Cancel")}</button>}
         {state.formError && !state.fieldErrors && <p role="alert" className="text-sm text-red-700">{t(state.formError)}</p>}
         {state.success && !onDone && <p role="status" className="text-sm text-green-700">✓ {t(state.success)}</p>}

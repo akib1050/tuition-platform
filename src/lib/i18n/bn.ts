@@ -996,4 +996,8 @@ export const bn: Record<string, string> = {
   "Some selected classes aren't active classes of this portal.": "নির্বাচিত কিছু ক্লাস এই পোর্টালের সক্রিয় ক্লাস নয়।",
   "This request has already been dealt with.": "এই অনুরোধের বিষয়ে আগেই সিদ্ধান্ত নেওয়া হয়েছে।",
   "Join request not found": "যোগদানের অনুরোধ পাওয়া যায়নি",
+  "Your sign-in link": "আপনার সাইন-ইন লিংক",
+  "The link below expires in 30 minutes and works once.": "নিচের লিংকটি ৩০ মিনিটে মেয়াদোত্তীর্ণ হবে এবং একবারই কাজ করবে।",
+  "This server's mailbox cannot deliver to a real inbox yet, so the sign-in link is shown here. It expires in 30 minutes and works once.": "এই সার্ভারের মেইলবক্স এখনো আসল ইনবক্সে পাঠাতে পারে না, তাই সাইন-ইন লিংকটি এখানে দেখানো হলো। এটি ৩০ মিনিটে মেয়াদোত্তীর্ণ হবে এবং একবারই কাজ করবে।",
+  "Open the sign-in link": "সাইন-ইন লিংক খুলুন",
 };
