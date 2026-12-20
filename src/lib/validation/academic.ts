@@ -97,6 +97,36 @@ export const inviteSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email("Enter the student's email address.")),
 });
 
+// ───────────── Student join requests ─────────────
+
+/** What a student types when asking to join a portal. Their email comes from the session, never the form. */
+export const joinRequestSchema = z.object({
+  fullName: z.string().trim().min(2, "Enter your full name.").max(100),
+  phone: text(30),
+  guardianName: text(100),
+  guardianPhone: text(30),
+  message: text(500),
+});
+export type JoinRequestInput = z.input<typeof joinRequestSchema>;
+
+const optionalId = z
+  .string()
+  .trim()
+  .max(64)
+  .optional()
+  .transform((v) => (v ? v : null));
+
+export const approveJoinRequestSchema = z.object({
+  // Link the request to this existing (unlinked) student record instead of creating a new one.
+  linkStudentId: optionalId,
+  classIds: z.array(z.string().min(1).max(64)).max(30).default([]),
+});
+export type ApproveJoinRequestInput = z.input<typeof approveJoinRequestSchema>;
+
+export const rejectJoinRequestSchema = z.object({
+  reason: text(300),
+});
+
 export const teacherProfileSchema = z.object({
   displayName: z.string().trim().min(2, "Enter your name.").max(80),
   phone: text(30),

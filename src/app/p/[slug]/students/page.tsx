@@ -4,7 +4,8 @@ import { requireTenantRole } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { listStudents } from "@/server/services/students";
 import { listClasses } from "@/server/services/classes";
-import { ChevronLeft, ChevronRight, Filter, UserPlus } from "lucide-react";
+import { countPendingJoinRequests } from "@/server/services/join-requests";
+import { ChevronLeft, ChevronRight, Filter, Inbox, UserPlus } from "lucide-react";
 import { getT } from "@/lib/i18n/server";
 
 export const metadata = { title: "Students" };
@@ -29,9 +30,10 @@ export default async function StudentsPage(props: PageProps<"/p/[slug]/students"
   const classId = str("class");
   const page = Number(str("page")) || 1;
 
-  const [result, classes] = await Promise.all([
+  const [result, classes, pendingRequests] = await Promise.all([
     listStudents(db, ctx, { q, status, classId: classId || undefined, page }),
     listClasses(db, ctx),
+    countPendingJoinRequests(db, ctx),
   ]);
   const base = `/p/${slug}/students`;
   const qs = (overrides: Record<string, string | number>) => {
@@ -44,7 +46,13 @@ export default async function StudentsPage(props: PageProps<"/p/[slug]/students"
   return (
     <>
       <PageHeader title={t("Students")} description={t(result.total === 1 ? "{n} student" : "{n} students", { n: result.total })}
-        actions={<Link href={`${base}/new`} className="btn-primary"><UserPlus />{t("Add student")}</Link>} />
+        actions={<>
+          <Link href={`${base}/requests`} className="btn-secondary">
+            <Inbox />{t("Join requests")}
+            {pendingRequests > 0 && <span className="rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white">{pendingRequests}</span>}
+          </Link>
+          <Link href={`${base}/new`} className="btn-primary"><UserPlus />{t("Add student")}</Link>
+        </>} />
 
       <form className="mb-4 flex flex-wrap gap-2" role="search">
         <label htmlFor="q" className="sr-only">{t("Search students")}</label>

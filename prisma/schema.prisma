@@ -31,6 +31,7 @@ model User {
   studentProfiles StudentProfile[]
   notifications   Notification[]
   auditLogs       AuditLog[]
+  joinRequests    JoinRequest[]
 }
 
 model Account {
@@ -103,6 +104,8 @@ model Tenant {
   brandColor            String?
   // Which profile fields students may edit themselves.
   studentEditableFields String[]           @default(["phone"])
+  // Anyone signed in may ask to join at /join/<slug>; a teacher approves each request.
+  allowJoinRequests     Boolean            @default(false)
   termsAcceptedAt       DateTime
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
@@ -127,6 +130,7 @@ model Tenant {
   questionOptions    QuestionOption[]
   examSubmissions    ExamSubmission[]
   answers            Answer[]
+  joinRequests       JoinRequest[]
 }
 
 enum MembershipRole {
@@ -216,12 +220,13 @@ model StudentProfile {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user        User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
-  enrollments Enrollment[]
-  invitations Invitation[]
-  attendance  AttendanceRecord[]
-  submissions ExamSubmission[]
+  tenant       Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user         User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  enrollments  Enrollment[]
+  invitations  Invitation[]
+  attendance   AttendanceRecord[]
+  submissions  ExamSubmission[]
+  joinRequests JoinRequest[]
 
   @@unique([tenantId, studentCode])
   @@unique([tenantId, userId])
@@ -336,6 +341,43 @@ model Invitation {
 
   @@index([tenantId, email])
   @@index([studentId])
+}
+
+enum JoinRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+// A signed-in user asking to join a portal as a student. A teacher approves or rejects it.
+// The details are what the student typed; the email is their verified sign-in address.
+model JoinRequest {
+  id              String            @id @default(cuid())
+  tenantId        String
+  userId          String
+  email           String
+  fullName        String
+  phone           String?
+  guardianName    String?
+  guardianPhone   String?
+  message         String?
+  status          JoinRequestStatus @default(PENDING)
+  // "<tenantId>:<userId>" while PENDING, null after: at most one open request per user per portal.
+  pendingKey      String?           @unique
+  studentId       String?
+  decidedById     String?
+  decidedAt       DateTime?
+  rejectionReason String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  student StudentProfile? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status, createdAt])
+  @@index([userId])
 }
 
 // Append-only activity history. Application code never updates or deletes rows.

@@ -29,6 +29,7 @@ export default async function AdminPage(props: PageProps<"/admin">) {
     ["Users", usage.users, `${usage.students} active students`],
     ["Exams (30 days)", usage.exams30, `${usage.submissions30} attempts`],
     ["Attendance marks (30 days)", usage.attendance30, ""],
+    ["Join requests (30 days)", usage.joinRequests30, "students asking to join"],
   ] as const;
 
   return (
@@ -40,7 +41,7 @@ export default async function AdminPage(props: PageProps<"/admin">) {
           <p className="mt-1 text-sm text-slate-600">{t("Operational view: counts and owner contacts only. Students' academic records are never shown here.")}</p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
           {stats.map(([label, value, sub]) => (
             <div key={label} className="card py-4">
               <p className="text-sm text-slate-500">{label}</p>

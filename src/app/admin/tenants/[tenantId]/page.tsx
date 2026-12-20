@@ -23,13 +23,14 @@ export default async function AdminTenantPage(props: PageProps<"/admin/tenants/[
   const counts = [
     ["Students", tn._count.studentProfiles], ["Classes", tn._count.classes], ["Exams", tn._count.exams],
     ["Exam attempts", tn._count.examSubmissions], ["Attendance days", tn._count.attendanceSessions], ["Members", tn._count.memberships],
+    ["Join requests waiting", tn.pendingJoinRequests],
   ] as const;
   return (
     <>
       <SiteHeader />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
         <PageHeader title={tn.name} back={{ href: "/admin", label: "Platform admin" }}
-          description={<span className="inline-flex flex-wrap items-center gap-2"><Badge tone={tn.status === "ACTIVE" ? "green" : "red"}>{tn.status.toLowerCase()}</Badge>/p/{tn.slug} · {tn.country} · {tn.timeZone}{" "}{t("· plan")}{" "}{tn.subscriptionStatus.toLowerCase()}</span>}
+          description={<span className="inline-flex flex-wrap items-center gap-2"><Badge tone={tn.status === "ACTIVE" ? "green" : "red"}>{tn.status.toLowerCase()}</Badge>/p/{tn.slug} · {tn.country} · {tn.timeZone}{" "}{t("· plan")}{" "}{tn.subscriptionStatus.toLowerCase()}{" "}{t("· student sign-up")}{" "}{tn.allowJoinRequests ? "on" : "off"}</span>}
           actions={
             <form action={setTenantStatusAction}>
               <input type="hidden" name="tenantId" value={tn.id} />
@@ -37,7 +38,7 @@ export default async function AdminTenantPage(props: PageProps<"/admin/tenants/[
               <SubmitButton className={tn.status === "ACTIVE" ? "btn-danger" : "btn-secondary"}>{tn.status === "ACTIVE" ? "Suspend portal" : "Reactivate portal"}</SubmitButton>
             </form>
           } />
-        <div className="mb-6 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mb-6 grid gap-4 sm:grid-cols-4 lg:grid-cols-7">
           {counts.map(([k, v]) => <div key={k} className="card py-4"><p className="text-xs text-slate-500">{k}</p><p className="mt-1 text-xl font-semibold tabular-nums">{v}</p></div>)}
         </div>
         <div className="grid gap-6 lg:grid-cols-2">

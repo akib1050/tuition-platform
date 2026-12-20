@@ -56,6 +56,13 @@ The full requirements are in [`tuition_platform_project_initiation.md`](./tuitio
   - A Docker image and a deployment guide.
   - A Playwright end-to-end suite, a load test and a dependency audit, all in CI.
   - See `docs/deployment.md`, `docs/runbooks/`, `docs/load-test.md` and `docs/adr/0008-launch-readiness.md`.
+- **Student sign-up (after Phase 6):**
+  - Owners can turn on "Let students request to join" in Settings and share the link `/join/<portal-address>`. It's off by default.
+  - A student signs in, sends their details, and waits. They get no portal access until an owner or teacher approves.
+  - Students → Join requests: approve (creates the student record, or links one you already added with the same email, and can enrol
+    them in classes) or reject with an optional reason the student sees.
+  - Platform admins see join-request counts only, never who asked.
+  - The rules are in `docs/adr/0009-student-self-registration.md`.
 
 ## Stack
 
@@ -86,7 +93,7 @@ terminal that's running `npm run dev`. Open it and you're signed in.
 3. Put the client ID and secret in `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`.
 
 **Platform admin:** sign in with an email listed in `PLATFORM_ADMIN_EMAILS` (it defaults to `alihaiderakib@gmail.com`). A *Platform admin* link
-then appears in the header.
+then appears in the header. Removing an email from the list takes away admin access straight away, even if they're signed in.
 
 ## Scripts
 
@@ -112,8 +119,10 @@ src/app/                 routes
   onboarding/            portal creation wizard
   portals/               "my portals" switcher
   invite/[token]         accept a student invitation
+  join/[slug]            ask to join a portal as a student (public, needs sign-in)
   p/[slug]/              tenant area (layout enforces membership)
     students/ classes/ subjects/ attendance/ exams/ results/ notifications/ profile/ settings/
+    students/requests/   approve or reject join requests
   admin/                 platform administration
   api/auth/[...nextauth] Auth.js
 src/lib/auth/            Auth.js config (index.ts) and server guards (guards.ts)
@@ -137,9 +146,7 @@ docs/adr/                architecture decision records
 ## Next phases
 
 - After launch: online payments (choose a provider), file uploads for logos, parent/guardian accounts, and SMS notifications.
-- Phase 4: online exams.
-- Phase 5: marking, results, notifications.
-- Phase 6: launch readiness.
+- Not decided yet: inviting extra teachers to a portal (open decision 4 in §17 of the initiation document).
 
 See §12 of the initiation document.
 

@@ -38,6 +38,8 @@ export const LIMITS = {
   signinPerIp: { limit: 30, windowMs: 15 * 60_000 },
   inviteCreatePerTenant: { limit: 200, windowMs: 60 * 60_000 },
   inviteAcceptPerUser: { limit: 10, windowMs: 15 * 60_000 },
+  joinRequestPerUser: { limit: 10, windowMs: 60 * 60_000 },
+  joinRequestPerTenant: { limit: 100, windowMs: 60 * 60_000 },
   tenantCreatePerUser: { limit: 5, windowMs: 60 * 60_000 },
   slugCheckPerUser: { limit: 120, windowMs: 60_000 },
   examSavePerUser: { limit: 120, windowMs: 60_000 },

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireTenantRole } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
 import { updateStudentEditableFields, updateTenantSettings } from "@/server/services/tenants";
+import { setAllowJoinRequests } from "@/server/services/join-requests";
 import { formValues, toFormState, type FormState } from "@/lib/forms/action-state";
 
 // The slug comes from the bound route param, but authority comes from the session:
@@ -29,6 +30,21 @@ export async function updateSettingsAction(slug: string, _prev: FormState, formD
   }
   revalidatePath(`/p/${slug}`, "layout");
   return { success: "Settings saved.", values };
+}
+
+export async function updateJoinSettingsAction(slug: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const ctx = await requireTenantRole(slug, "OWNER");
+  const allow = formData.get("allow") === "on";
+  try {
+    await setAllowJoinRequests(db, ctx, allow);
+  } catch (err) {
+    return toFormState(err, {});
+  }
+  revalidatePath(`/p/${slug}`, "layout");
+  return {
+    success: allow ? "Students can now request to join." : "Join requests are turned off.",
+    values: { allow: allow ? "on" : "" },
+  };
 }
 
 export async function updateStudentFieldsAction(slug: string, _prev: FormState, formData: FormData): Promise<FormState> {
